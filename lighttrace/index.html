@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>LightTrace</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- ===== MENU PRINCIPAL ===== -->
+<div id="mainMenu" class="screen active">
+  <div class="container main-container">
+    <div class="logo-area"><div class="logo-ring"></div><div class="logo-dot"></div></div>
+    <h1 class="title">LightTrace</h1>
+    <p class="slogan">"Transforma movimento em luz. Desenha o invisível."</p>
+    <div class="button-group">
+      <button class="btn btn-primary"   onclick="app.startNewProject()">🎨 Novo Projeto</button>
+      <button class="btn btn-secondary" onclick="app.showProjects()">📁 Meus Projetos</button>
+      <button class="btn btn-secondary" onclick="app.showOptions()">⚙️ Opções</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DESENHO ===== -->
+<div id="drawScreen" class="screen">
+  <div class="draw-header">
+    <button class="icon-btn" onclick="app.backToMenu()">←</button>
+    <span class="project-name" id="projectName">Novo Projeto</span>
+    <div class="draw-stats">
+      <span>📸 <span id="snapshotCount">0</span>/<span id="maxSnapshots">24</span></span>
+      <span>✏️ <span id="traceCount">0</span></span>
+      <span>⏱️ <span id="timerDisplay">00:00</span></span>
+    </div>
+  </div>
+  <div class="draw-area">
+    <div class="video-wrapper">
+      <video id="videoFeed" autoplay playsinline muted></video>
+      <canvas id="drawCanvas"></canvas>
+      <div id="lightCursor" class="light-cursor"></div>
+    </div>
+  </div>
+  <div class="draw-toolbar">
+    <div class="tool-group">
+      <span class="tool-label">✏️ Traço</span>
+      <input type="range" id="brushSize" min="2" max="24" value="8">
+      <span id="brushSizeValue">8px</span>
+    </div>
+    <div class="tool-group">
+      <span class="tool-label">🎨 Cor</span>
+      <input type="color" id="brushColor" value="#ff6b35">
+    </div>
+    <div class="tool-group">
+      <span class="tool-label">💧 Opac.</span>
+      <input type="range" id="opacityDraw" min="10" max="100" value="90" oninput="Config.opacity=this.value/100; document.getElementById('opacityDrawValue').textContent=this.value+'%'">
+      <span id="opacityDrawValue" style="font-size:.7rem;color:var(--text-muted);min-width:28px">90%</span>
+    </div>
+    <button class="tool-btn" onclick="drawing.captureSnapshot()">📸 Snapshot</button>
+    <button class="tool-btn" id="recordBtn" onclick="drawing.toggleRecording()">🔴 Iniciar</button>
+    <button class="tool-btn" onclick="drawing.clear()">🗑️ Limpar</button>
+    <button class="tool-btn btn-success" onclick="drawing.finish()">✅ Finalizar</button>
+    <button class="tool-btn voice-btn-off" id="voiceBtn" onclick="toggleVoiceTrigger()" title='Ativar controlo por voz ("foto" → snapshot, "limpar tudo" → apagar)'>
+      <!-- Mic-off icon (shown when disabled) -->
+      <svg class="icon-mic-off" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+      <!-- Mic-on icon (shown when enabled) -->
+      <svg class="icon-mic-on" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+      <span class="voice-btn-label">Voz: off</span>
+    </button>
+    <div class="audio-tool-group">
+      <button class="tool-btn voice-btn-off" id="audioBtn" onclick="toggleAudio()" title="Ativar áudio">
+        <!-- Speaker-off icon (shown when disabled) -->
+        <svg class="icon-audio-off" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+        <!-- Speaker-on icon (shown when enabled) -->
+        <svg class="icon-audio-on" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+        <span class="audio-btn-label">Áudio: off</span>
+      </button>
+      <div class="audio-vol-popup" id="audioVolPopup">
+        <span style="font-size:.7rem;color:var(--text-muted)">Volume</span>
+        <input type="range" min="0" max="100" value="35" oninput="setAudioVolume(this.value)" style="width:70px">
+        <span id="audioVolLabel" style="font-size:.7rem;color:var(--text-muted);min-width:28px">35%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== OPÇÕES ===== -->
+<div id="optionsScreen" class="screen">
+  <div class="container">
+    <div class="screen-header" style="flex-direction:column; align-items:flex-start; gap:1.2rem;">
+      <button class="icon-btn" onclick="app.backToMenu()">←</button>
+      <h2>Configurações</h2>
+    </div>
+    <div class="options-layout">
+      <div class="options-panel">
+        <div class="option-section">
+          <h3>🔍 Deteção de Luz</h3>
+          <div class="option-row"><label>Limiar de Brilho</label><input type="range" id="brightnessThreshold" min="100" max="254" value="200"><span id="threshValue">200</span></div>
+          <div class="option-row"><label>Tamanho Mínimo</label><input type="range" id="minSize" min="1" max="20" value="3"><span id="minSizeValue">3px</span></div>
+          <div class="option-row"><label>Suavização</label><input type="range" id="smoothing" min="1" max="10" value="4"><span id="smoothValue">4</span></div>
+          <div class="option-row"><label>Máx. Snapshots</label><input type="range" id="maxSnapshotsCfg" min="1" max="48" step="1" value="24"><span id="maxSnapValue">24</span></div>
+        </div>
+      </div>
+      <div class="calib-preview-wrap">
+        <div class="calib-preview-container">
+          <video id="calibVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1);border-radius:10px;display:block;"></video>
+          <canvas id="calibOverlay" style="position:absolute;inset:0;width:100%;height:100%;border-radius:10px;pointer-events:none;"></canvas>
+        </div>
+        <div id="calibStatus" style="text-align:center;margin-top:.5rem;font-size:.8rem;color:var(--text-muted);">A iniciar câmara…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MEUS PROJETOS ===== -->
+<div id="projectsScreen" class="screen">
+  <div class="container">
+    <div class="screen-header">
+      <button class="icon-btn" onclick="app.backToMenu()">←</button>
+      <h2>Meus Projetos</h2>
+    </div>
+    <div id="projectsList" class="projects-grid"></div>
+  </div>
+</div>
+
+<!-- ===== PROJECTO (player + análise + snapshots) ===== -->
+<div id="projectScreen" class="screen">
+  <div class="container">
+    <div class="screen-header">
+      <button class="icon-btn" onclick="app.showProjects()">←</button>
+      <h2 id="projectViewTitle">Projeto</h2>
+      <span class="header-meta" id="headerMeta"></span>
+    </div>
+
+    <!-- PLAYER + PROCESSING CONTROLS -->
+    <div class="player-layout">
+
+      <!-- coluna esquerda: player -->
+      <div class="player-col">
+        <div class="player-wrap">
+          <canvas id="playerCanvas" width="800" height="600"></canvas>
+          <div class="player-overlay" id="playerOverlay">Nenhum snapshot disponível</div>
+          <div class="player-frame-badge" id="frameBadge"></div>
+        </div>
+
+        <div class="player-controls">
+          <button class="ctrl-btn" onclick="player.prev()" title="Anterior">⏮</button>
+          <button class="ctrl-btn ctrl-play" id="playBtn" onclick="player.togglePlay()">▶</button>
+          <button class="ctrl-btn" onclick="player.next()" title="Seguinte">⏭</button>
+          <button class="ctrl-btn" onclick="player.jumpFirst()" title="Início">⏪</button>
+
+          <div class="fps-group">
+            <span>FPS</span>
+            <input type="range" id="fpsSlider" min="1" max="24" value="4"
+                   oninput="player.setFps(this.value); document.getElementById('fpsVal').textContent=this.value">
+            <span id="fpsVal">4</span>
+          </div>
+
+          <label class="loop-label">
+            <input type="checkbox" id="loopCheck" checked> Loop
+          </label>
+
+        </div>
+
+        <!-- filmstrip -->
+        <div class="filmstrip-wrap">
+          <h4>📽 Frames</h4>
+          <div class="filmstrip" id="filmstrip"></div>
+        </div>
+      </div>
+
+      <!-- coluna direita: processing -->
+      <div class="proc-col">
+        <h3>🎬 Processamento de Vídeo</h3>
+
+        <!-- hotspots -->
+        <div class="proc-section">
+          <div class="proc-row">
+            <label>Hotspots</label>
+            <input type="checkbox" id="chkHotspots" checked onchange="player.redraw()">
+          </div>
+          <div class="proc-row">
+            <label>Intensidade</label>
+            <input type="range" id="hotIntensity" min="0" max="100" value="60"
+                   oninput="this.nextElementSibling.textContent=this.value; player.redraw()">
+            <span class="proc-val">60</span>
+          </div>
+          <div class="proc-row">
+            <label>Raio</label>
+            <input type="range" id="hotRadius" min="4" max="60" value="18"
+                   oninput="this.nextElementSibling.textContent=this.value; player.redraw()">
+            <span class="proc-val">18</span>
+          </div>
+        </div>
+
+        <!-- fade / crossfade -->
+        <div class="proc-section">
+          <div class="proc-row">
+            <label>Crossfade</label>
+            <input type="checkbox" id="chkCrossfade" checked onchange="player.redraw()">
+          </div>
+          <div class="proc-row">
+            <label>Duração</label>
+            <input type="range" id="fadeSteps" min="1" max="16" value="6"
+                   oninput="this.nextElementSibling.textContent=this.value">
+            <span class="proc-val">6</span>
+          </div>
+        </div>
+
+        <!-- cores prevalentes -->
+        <div class="proc-section">
+          <div class="proc-row">
+            <label>Paleta</label>
+            <input type="checkbox" id="chkPalette" checked onchange="player.redraw()">
+          </div>
+          <input type="hidden" id="paletteN" value="6">
+        </div>
+
+        <!-- média acumulada -->
+        <div class="proc-section">
+          <div class="proc-row">
+            <label>Trail</label>
+            <input type="checkbox" id="chkTrail" onchange="player.redraw()">
+          </div>
+          <input type="hidden" id="trailOpacity" value="30">
+        </div>
+
+        <!-- HUD -->
+        <div class="proc-section">
+          <div class="proc-row">
+            <label>HUD</label>
+            <input type="checkbox" id="chkHud" checked onchange="player.redraw()">
+          </div>
+        </div>
+
+        <button class="proc-reset" onclick="player.resetProc()">↺ Repor tudo</button>
+
+        <!-- exportar -->
+        <div class="proc-section" style="margin-top:0.5rem;">
+          <div class="export-row">
+            <label>Res.</label>
+            <select id="exportRes">
+              <option value="1">800×600 (original)</option>
+              <option value="0.75">600×450</option>
+              <option value="0.5">400×300</option>
+            </select>
+          </div>
+          <button class="btn-export" id="exportBtn" onclick="player.exportWebM()">⬇ Exportar WebM</button>
+          <div class="export-progress" id="exportProgress" style="display:none">
+            <div class="export-bar" id="exportBar"></div>
+            <span id="exportLabel">A processar…</span>
+          </div>
+        </div>
+
+        <!-- frame stats -->
+        <div class="proc-section">
+          <h3 style="font-size:0.8rem;margin-bottom:0.4rem;">📊 Frame actual</h3>
+          <div id="frameStats" class="frame-stats-grid"></div>
+        </div>
+      </div>
+    </div><!-- /player-layout -->
+
+    <!-- ANÁLISE GLOBAL (histograma + média) -->
+    <details class="analysis-details" open>
+      <summary>📊 Análise Global de Vídeo</summary>
+      <div class="analysis-body">
+
+        <div class="stats-grid" id="processingStats">
+          <div class="stat-card"><span class="stat-icon">💡</span><span class="stat-label">Brilho Médio</span><span class="stat-value" id="avgBrightness">-</span></div>
+          <div class="stat-card"><span class="stat-icon">🌈</span><span class="stat-label">Saturação</span><span class="stat-value" id="avgSaturation">-</span></div>
+          <div class="stat-card"><span class="stat-icon">⚡</span><span class="stat-label">Traços</span><span class="stat-value" id="motionStats">-</span></div>
+          <div class="stat-card"><span class="stat-icon">⏱️</span><span class="stat-label">Duração</span><span class="stat-value" id="durationStats">-</span></div>
+          <div class="stat-card"><span class="stat-icon">📐</span><span class="stat-label">Pixels Activos</span><span class="stat-value" id="activePixels">-</span></div>
+          <div class="stat-card"><span class="stat-icon">🔴</span><span class="stat-label">R médio</span><span class="stat-value" id="avgR">-</span></div>
+          <div class="stat-card"><span class="stat-icon">🟢</span><span class="stat-label">G médio</span><span class="stat-value" id="avgG">-</span></div>
+          <div class="stat-card"><span class="stat-icon">🔵</span><span class="stat-label">B médio</span><span class="stat-value" id="avgB">-</span></div>
+        </div>
+
+        <div class="histogram-container">
+          <h4>🎨 Análise de Cor — apenas pixels activos</h4>
+          <div class="histogram-tabs">
+            <button class="hist-tab active" onclick="projectView.showColourTab('hue',event)" title="Distribuição de matiz dos pixels activos">Matiz (Hue)</button>
+            <button class="hist-tab" onclick="projectView.showColourTab('scatter',event)" title="Scatter Hue × Saturação">Scatter H×S</button>
+            <button class="hist-tab" onclick="projectView.showColourTab('rgb',event)" title="Histograma RGB (pixels activos)">RGB</button>
+          </div>
+          <canvas id="histogramCanvas" width="500" height="140" style="width:100%;border-radius:6px;display:block;"></canvas>
+          <div id="histLegend" style="margin-top:0.4rem;font-size:0.75rem;"></div>
+        </div>
+
+      </div><!-- /analysis-body -->
+    </details>
+
+    <!-- COMPOSIÇÃO (média/blend) -->
+    <details class="analysis-details" open>
+      <summary>🖼️ Composição de Snapshots</summary>
+      <div class="analysis-body">
+        <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem;">
+          <label style="font-size:.8rem;color:var(--text-muted)">Modo:</label>
+          <select id="blendMode" onchange="projectView.recomputeAverage()" class="blend-select">
+            <option value="avg">Média</option>
+            <option value="max">Máximo</option>
+            <option value="add">Adição</option>
+            <option value="difference">Diferença</option>
+            <option value="layers">Camadas</option>
+          </select>
+          <label style="font-size:.8rem;color:var(--text-muted)">Exposição:</label>
+          <input type="range" id="exposureSlider" min="0.1" max="4" step="0.05" value="1" oninput="projectView.recomputeAverage()" style="width:90px;">
+          <span id="avgSnapshotCount" style="display:none">0</span>
+        </div>
+        <canvas id="projectAverageCanvas" width="800" height="600" style="max-width:360px;width:100%;border-radius:8px;display:block;background:#050508;cursor:pointer;" onclick="projectView.viewAverageCanvas()" title="Clique para ver em detalhe"></canvas>
+        <div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap;">
+          <button class="btn btn-secondary" style="font-size:.8rem;padding:.4rem .8rem;" onclick="projectView.saveAverage()">💾 Guardar Snapshot</button>
+          <button class="btn btn-secondary" style="font-size:.8rem;padding:.4rem .8rem;" onclick="projectView.downloadAverage()">⬇️ Exportar PNG</button>
+        </div>
+      </div>
+    </details>
+
+    <!-- SNAPSHOTS DO PROJETO -->
+    <details class="analysis-details" open>
+      <summary>📸 Snapshots do Projeto</summary>
+      <div class="analysis-body">
+        <div style="display:flex;gap:.5rem;margin-bottom:.6rem;flex-wrap:wrap;">
+          <button class="btn btn-secondary" style="font-size:.8rem;padding:.4rem .8rem;" onclick="projectView.exportAll()">⬇️ Exportar PNGs</button>
+        </div>
+        <div id="projectSnapshots" class="snapshots-grid"></div>
+      </div>
+    </details>
+
+  </div><!-- /container -->
+</div><!-- /projectScreen -->
+
+<!-- ===== MODAL SNAPSHOT ===== -->
+<div id="snapshotModal" class="modal-overlay" onclick="if(event.target===this)ui.closeModal()">
+  <div class="modal-box">
+    <button class="modal-close" onclick="ui.closeModal()">✕</button>
+    <img id="modalImage" src="" alt="Snapshot" style="max-width:100%;border-radius:8px;display:block;">
+    <div id="modalInfo" style="margin-top:.6rem;font-size:.82rem;color:var(--text-muted);line-height:1.6;"></div>
+    <div style="margin-top:.8rem;">
+      <button class="btn btn-secondary" style="font-size:.8rem;padding:.4rem .8rem;" id="modalDownloadBtn">⬇️ Download PNG</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TOAST ===== -->
+<div id="toast" class="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
